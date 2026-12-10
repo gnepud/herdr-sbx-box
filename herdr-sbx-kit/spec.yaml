@@ -136,6 +136,12 @@ setup:
         herdr --version
       user: "1000"
       description: Install herdr into ~/.local/bin
+    - command: |
+        set -eu
+        curl -fsSL https://releases.herdr.dev/core/install.sh | sh
+        /home/agent/.local/bin/hc --version
+      user: "1000"
+      description: Install herdr-core (hc) into ~/.local/bin
   startup:
     - command:
         - bash
