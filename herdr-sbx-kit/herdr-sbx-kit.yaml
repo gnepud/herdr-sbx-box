@@ -1,0 +1,245 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: workload
+displayName: herdr
+description: Run Herdr and herdr-core (hc) inside a Docker Sandbox.
+sourceUrl: https://github.com/herdrdev/herdr
+licenses:
+  - Apache-2.0
+version: "1.0.0"
+
+provides:
+  - herdr
+
+capabilities:
+  - type: com.docker.sandbox/sbx@1
+
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          - "**"
+          # OpenAI API & ChatGPT OAuth
+          - api.openai.com
+          - openai.com
+          - auth.openai.com
+          - chatgpt.com
+          # Google / Antigravity OAuth & APIs
+          - oauth2.googleapis.com
+          - cloudaicompanion.googleapis.com
+          - cloudcode-pa.googleapis.com
+          - daily-cloudcode-pa.googleapis.com
+          - generativelanguage.googleapis.com
+          - www.googleapis.com
+          # Anthropic API & Claude OAuth
+          - api.anthropic.com
+          - console.anthropic.com
+          - claude.ai
+          - mcp-proxy.anthropic.com
+          - platform.claude.com
+          # xAI API & Grok OAuth
+          - api.x.ai
+          - auth.x.ai
+
+  - type: com.docker.sandbox/credential@1
+    optional: true
+    description: OpenAI API key or ChatGPT OAuth session used by Codex
+    config:
+      service: openai
+      phase: runtime
+      apiKey:
+        name: OPENAI_API_KEY
+        proxyManaged: true
+        inject:
+          - domain: api.openai.com
+            header: Authorization
+            format: "Bearer %s"
+          - domain: openai.com
+            header: Authorization
+            format: "Bearer %s"
+      oauth:
+        tokenEndpoint:
+          host: auth.openai.com
+          path: /oauth/token
+        resourceHosts:
+          - chatgpt.com
+        sentinels:
+          accessToken: oai-oat01-proxy-managed
+          refreshToken: oai-ort01-proxy-managed
+
+  - type: com.docker.sandbox/credential@1
+    optional: true
+    description: Google OAuth session used by Antigravity CLI
+    config:
+      service: antigravity
+      phase: runtime
+      oauth:
+        tokenEndpoint:
+          host: oauth2.googleapis.com
+          path: /token
+        resourceHosts:
+          - cloudaicompanion.googleapis.com
+          - cloudcode-pa.googleapis.com
+          - daily-cloudcode-pa.googleapis.com
+          - generativelanguage.googleapis.com
+          - www.googleapis.com
+        sentinels:
+          accessToken: agy-oauth-access-proxy-managed
+          refreshToken: agy-oauth-refresh-proxy-managed
+        credentialFile:
+          path: "~/.gemini/antigravity-cli/antigravity-oauth-token"
+          structure:
+            token:
+              access_token: "{{.AccessToken}}"
+              token_type: Bearer
+              refresh_token: "{{.RefreshToken}}"
+              expiry: "9999-12-31T23:59:59Z"
+            auth_method: consumer
+
+  - type: com.docker.sandbox/credential@1
+    optional: true
+    description: Anthropic API key or Claude OAuth session used by Claude Code
+    config:
+      service: anthropic
+      phase: runtime
+      apiKey:
+        name: ANTHROPIC_API_KEY
+        proxyManaged: true
+        inject:
+          - domain: api.anthropic.com
+            header: x-api-key
+            format: "%s"
+          - domain: console.anthropic.com
+            header: x-api-key
+            format: "%s"
+          - domain: claude.ai
+            header: x-api-key
+            format: "%s"
+          - domain: mcp-proxy.anthropic.com
+            header: x-api-key
+            format: "%s"
+      oauth:
+        tokenEndpoint:
+          host: platform.claude.com
+          path: /v1/oauth/token
+        sentinels:
+          accessToken: sk-ant-oat01-proxy-managed
+          refreshToken: sk-ant-ort01-proxy-managed
+        credentialFile:
+          path: "~/.claude/.credentials.json"
+          structure:
+            claudeAiOauth:
+              accessToken: "{{.AccessToken}}"
+              refreshToken: "{{.RefreshToken}}"
+              expiresAt: "{{.ExpiresAt}}"
+              scopes: "{{.Scopes}}"
+            primaryApiKey: "{{.PrimaryApiKey}}"
+
+  - type: com.docker.sandbox/credential@1
+    optional: true
+    description: xAI API key or Grok OAuth session used by Grok
+    config:
+      service: xai
+      phase: runtime
+      apiKey:
+        name: XAI_API_KEY
+        proxyManaged: true
+        inject:
+          - domain: api.x.ai
+            header: Authorization
+            format: "Bearer %s"
+          - domain: auth.x.ai
+            header: Authorization
+            format: "Bearer %s"
+      oauth:
+        tokenEndpoint:
+          host: auth.x.ai
+          path: /oauth2/token
+        sentinels:
+          accessToken: xai-oat01-proxy-managed
+          refreshToken: xai-ort01-proxy-managed
+        credentialFile:
+          path: "~/.grok/auth.json"
+          structure:
+            "https://accounts.x.ai/sign-in":
+              key: "{{.AccessToken}}"
+              token_type: Bearer
+              refresh_token: "{{.RefreshToken}}"
+              expires_at: "{{.ExpiresAt}}"
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      startup:
+        - command: |
+            export PATH="/home/agent/.local/bin:/usr/local/bin:/usr/local/share/npm-global/bin:$PATH"
+            if command -v codex >/dev/null 2>&1; then
+              mkdir -p "$HOME/.codex"
+              herdr integration install codex
+            fi
+            if command -v pi >/dev/null 2>&1; then
+              mkdir -p "$HOME/.pi/agent/extensions"
+              herdr integration install pi
+            fi
+            if command -v agy >/dev/null 2>&1; then
+              mkdir -p "$HOME/.gemini/config"
+              herdr integration install antigravity-cli
+            fi
+            if command -v claude >/dev/null 2>&1; then
+              mkdir -p "$HOME/.claude"
+              herdr integration install claude
+            fi
+            if command -v grok >/dev/null 2>&1; then
+              mkdir -p "$HOME/.grok/hooks"
+              herdr integration install grok
+            fi
+            if command -v opencode >/dev/null 2>&1; then
+              mkdir -p "$HOME/.config/opencode"
+              herdr integration install opencode
+            fi
+            if command -v omp >/dev/null 2>&1; then
+              mkdir -p "$HOME/.omp/agent/extensions"
+              herdr integration install omp
+            fi
+          user: agent
+          description: Auto-configure Herdr integrations for installed agents
+      files:
+        - path: /home/agent/.config/herdr/config.toml
+          content: |
+            [terminal]
+            default_shell = "/bin/bash"
+          mode: "0644"
+          overwrite: false
+          description: Configure default shell for Herdr panes
+        - path: /home/agent/.bashrc
+          content: |
+            # Source the sandbox persistent environment file
+            if [ -f /etc/sandbox-persistent.sh ]; then
+                . /etc/sandbox-persistent.sh
+            fi
+
+            # Source mixin environment drop-ins from /etc/profile.d
+            for f in /etc/profile.d/*-env.sh; do
+                [ -r "$f" ] && . "$f"
+            done
+            unset f
+
+            export BASH_ENV=/etc/sandbox-persistent.sh
+            alias ls='ls --color=auto'
+            PS1='\u@\h:\W\$ '
+
+            # Enable bash completion
+            if ! shopt -oq posix; then
+              if [ -f /usr/share/bash-completion/bash_completion ]; then
+                  . /usr/share/bash-completion/bash_completion
+              elif [ -f /etc/bash_completion ]; then
+                  . /etc/bash_completion
+              fi
+            fi
+
+            # Enable herdr completion
+            if command -v herdr >/dev/null 2>&1; then
+                eval "$(herdr completion bash 2>/dev/null || true)"
+            fi
+          mode: "0644"
+          overwrite: true
+          description: Enable bash-completion, mixin env drop-ins, and herdr completion

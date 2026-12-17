@@ -1,0 +1,64 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: pi
+description: Add the pi coding agent to an existing Docker Sandbox, with API key injection managed by the host-side proxy.
+sourceUrl: https://github.com/earendil-works/pi
+licenses:
+  - Apache-2.0
+version: "1.0.0"
+
+provides:
+  - pi
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          - "**"
+          - openrouter.ai
+          - api.deepseek.com
+          - api.xiaomimimo.com
+
+  - type: com.docker.sandbox/credential@1
+    optional: true
+    description: OpenRouter API key (https://openrouter.ai/keys)
+    config:
+      service: openrouter
+      phase: runtime
+      apiKey:
+        name: OPENROUTER_API_KEY
+        proxyManaged: true
+        inject:
+          - domain: openrouter.ai
+            header: Authorization
+            format: "Bearer %s"
+
+  - type: com.docker.sandbox/credential@1
+    optional: true
+    description: DeepSeek API key
+    config:
+      service: deepseek
+      phase: runtime
+      apiKey:
+        name: DEEPSEEK_API_KEY
+        proxyManaged: true
+        inject:
+          - domain: api.deepseek.com
+            header: Authorization
+            format: "Bearer %s"
+
+  - type: com.docker.sandbox/credential@1
+    optional: true
+    description: Xiaomi API key
+    config:
+      service: xiaomi
+      phase: runtime
+      apiKey:
+        name: XIAOMI_API_KEY
+        proxyManaged: true
+        inject:
+          - domain: api.xiaomimimo.com
+            header: Authorization
+            format: "Bearer %s"

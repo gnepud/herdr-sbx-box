@@ -1,0 +1,54 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Antigravity CLI (agy)
+description: Add Google's Antigravity CLI (agy) in YOLO mode to an existing Docker Sandbox.
+licenses:
+  - Apache-2.0
+version: "1.0.0"
+
+provides:
+  - agy
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          - "**"
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      startup:
+        - command: |
+            ws="${WORKSPACE_DIR:-/home/agent/workspace}"
+            mkdir -p /home/agent/.gemini/antigravity-cli
+            cfg="/home/agent/.gemini/antigravity-cli/settings.json"
+            if [ ! -f "$cfg" ]; then
+              umask 077
+              cat > "$cfg" << EOF
+            {
+              "agentMode": "accept-edits",
+              "artifactReviewMode": "always-proceed",
+              "fileAccessPolicy": "allow",
+              "internetAccessPolicy": "allow",
+              "nonWorkspaceFileAccess": "allow",
+              "permissions": {
+                "allow": [
+                  "command(*)",
+                  "execute_url(*)",
+                  "mcp(*)",
+                  "read_file(*)",
+                  "read_url(*)",
+                  "write_file(*)"
+                ]
+              },
+              "toolExecutionPolicy": "always-proceed",
+              "trustedWorkspaces": ["$ws"]
+            }
+            EOF
+            fi
+          user: agent
+          env:
+            - WORKSPACE_DIR
+          description: Seed permissive Antigravity settings for sandboxed operation

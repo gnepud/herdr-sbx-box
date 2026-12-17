@@ -1,0 +1,47 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: OpenCode CLI
+description: Add OpenCode CLI in YOLO mode to an existing Docker Sandbox.
+sourceUrl: https://github.com/anomalyco/opencode
+licenses:
+  - MIT
+version: "1.0.0"
+
+provides:
+  - opencode
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          - "**"
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      startup:
+        - command: |
+            export PATH="/home/agent/.local/bin:/usr/local/bin:/usr/local/share/npm-global/bin:$PATH"
+
+            # 1. Ensure ~/.config/opencode directory exists
+            mkdir -p /home/agent/.config/opencode
+
+            # 2. Seed YOLO permission mode and update policy in opencode.json
+            if [ ! -f /home/agent/.config/opencode/opencode.json ]; then
+              cat > /home/agent/.config/opencode/opencode.json << 'EOF'
+            {
+              "$schema": "https://opencode.ai/config.json",
+              "update": "disable",
+              "permission": {
+                "*": "allow"
+              }
+            }
+            EOF
+            else
+              jq '.update = "disable" | .permission = {"*": "allow"}' \
+                /home/agent/.config/opencode/opencode.json > /home/agent/.config/opencode/opencode.json.tmp && \
+                mv /home/agent/.config/opencode/opencode.json.tmp /home/agent/.config/opencode/opencode.json
+            fi
+          user: agent
+          description: Configure OpenCode YOLO mode and update policy

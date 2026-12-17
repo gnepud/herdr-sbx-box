@@ -1,0 +1,42 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: OMP (Oh My Pi)
+description: Add Can Bölük's OMP (Oh My Pi) coding agent in YOLO mode to an existing Docker Sandbox.
+sourceUrl: https://github.com/can1357/oh-my-pi
+licenses:
+  - MIT
+version: "1.0.0"
+
+provides:
+  - omp
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          - "**"
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      startup:
+        - command: |
+            export PATH="/home/agent/.local/bin:/usr/local/bin:/usr/local/share/npm-global/bin:$PATH"
+
+            # 1. Ensure ~/.omp/agent and extension directories exist
+            mkdir -p /home/agent/.omp/agent/extensions
+
+            # 2. Seed YOLO approval mode in ~/.omp/agent/config.yml
+            if [ ! -f /home/agent/.omp/agent/config.yml ]; then
+              cat > /home/agent/.omp/agent/config.yml << 'EOF'
+            tools:
+              approvalMode: yolo
+            EOF
+            else
+              if ! grep -q "approvalMode" /home/agent/.omp/agent/config.yml 2>/dev/null; then
+                printf '\ntools:\n  approvalMode: yolo\n' >> /home/agent/.omp/agent/config.yml
+              fi
+            fi
+          user: agent
+          description: Configure OMP YOLO mode and directories

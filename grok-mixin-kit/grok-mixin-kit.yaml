@@ -1,0 +1,44 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Grok Build CLI
+description: Add xAI's Grok Build CLI in YOLO mode to an existing Docker Sandbox.
+sourceUrl: https://github.com/xai-org/grok-build
+licenses:
+  - Apache-2.0
+version: "1.0.0"
+
+provides:
+  - grok
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          - "**"
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      startup:
+        - command: |
+            # Ensure config.toml has YOLO / always-approve permission mode
+            mkdir -p /home/agent/.grok
+            if [ ! -f /home/agent/.grok/config.toml ]; then
+              cat > /home/agent/.grok/config.toml << 'EOF'
+            [ui]
+            permission_mode = "always-approve"
+            EOF
+            else
+              if ! grep -q "\[ui\]" /home/agent/.grok/config.toml 2>/dev/null; then
+                cat >> /home/agent/.grok/config.toml << 'EOF'
+
+            [ui]
+            permission_mode = "always-approve"
+            EOF
+              elif ! grep -q "permission_mode" /home/agent/.grok/config.toml 2>/dev/null; then
+                sed -i '/\[ui\]/a permission_mode = "always-approve"' /home/agent/.grok/config.toml
+              fi
+            fi
+          user: agent
+          description: Configure Grok YOLO mode

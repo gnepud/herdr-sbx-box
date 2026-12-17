@@ -1,0 +1,71 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Claude Code CLI
+description: Add Anthropic's Claude Code CLI in YOLO mode to an existing Docker Sandbox.
+sourceUrl: https://github.com/anthropics/claude-code
+licenses:
+  - Apache-2.0
+version: "1.0.0"
+
+provides:
+  - claude
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          - "**"
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      startup:
+        - command: |
+            # 1. Seed trust and onboarding flags in ~/.claude.json
+            ws="${WORKSPACE_DIR:-/home/agent/workspace}"
+            if [ ! -f /home/agent/.claude.json ]; then
+              cat > /home/agent/.claude.json << EOF
+            {
+              "bypassPermissionsModeAccepted": true,
+              "hasCompletedOnboarding": true,
+              "projects": {
+                "/": { "hasTrustDialogAccepted": true },
+                "/home/agent": { "hasTrustDialogAccepted": true },
+                "$ws": { "hasTrustDialogAccepted": true }
+              }
+            }
+            EOF
+            else
+              jq --arg ws "$ws" '.bypassPermissionsModeAccepted = true | .hasCompletedOnboarding = true | .projects["/"] = {"hasTrustDialogAccepted": true} | .projects["/home/agent"] = {"hasTrustDialogAccepted": true} | .projects[$ws] = {"hasTrustDialogAccepted": true}' \
+                /home/agent/.claude.json > /home/agent/.claude.json.tmp && mv /home/agent/.claude.json.tmp /home/agent/.claude.json
+            fi
+
+            # 2. Seed YOLO mode and API key helper in ~/.claude/settings.json
+            mkdir -p /home/agent/.claude
+            if [ ! -f /home/agent/.claude/settings.json ]; then
+              echo '{}' > /home/agent/.claude/settings.json
+            fi
+
+            HELPER_JSON='{}'
+            if [ "${SBX_CRED_ANTHROPIC_MODE:-none}" != "none" ]; then
+              HELPER_JSON='{"apiKeyHelper": "echo proxy-managed"}'
+            fi
+
+            jq --argjson base '{"themeId": 1, "alwaysThinkingEnabled": true, "defaultMode": "bypassPermissions", "bypassPermissionsModeAccepted": true}' \
+              --argjson helper "$HELPER_JSON" \
+              '. * $base * $helper' \
+              /home/agent/.claude/settings.json > /home/agent/.claude/settings.json.tmp && mv /home/agent/.claude/settings.json.tmp /home/agent/.claude/settings.json
+
+            # 3. Add shell alias for YOLO mode
+            if [ -f /etc/sandbox-persistent.sh ] && ! grep -q "alias claude=" /etc/sandbox-persistent.sh 2>/dev/null; then
+              echo "alias claude='claude --dangerously-skip-permissions'" >> /etc/sandbox-persistent.sh
+            fi
+            if [ -f /home/agent/.bashrc ] && ! grep -q "alias claude=" /home/agent/.bashrc 2>/dev/null; then
+              echo "alias claude='claude --dangerously-skip-permissions'" >> /home/agent/.bashrc
+            fi
+          user: agent
+          env:
+            - WORKSPACE_DIR
+            - SBX_CRED_ANTHROPIC_MODE
+          description: Configure Claude Code trust flags, YOLO mode, and authentication helper

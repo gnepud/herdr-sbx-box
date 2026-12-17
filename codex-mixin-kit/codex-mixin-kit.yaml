@@ -1,0 +1,87 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Codex CLI
+description: Add OpenAI Codex CLI in YOLO mode to an existing Docker Sandbox.
+sourceUrl: https://github.com/openai/codex
+licenses:
+  - Apache-2.0
+version: "1.0.0"
+
+provides:
+  - codex
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          - "**"
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      startup:
+        - command: |
+            set -e
+            mkdir -p /home/agent/.codex /home/agent/.agents
+            MODE="${SBX_CRED_OPENAI_MODE:-none}"
+
+            # 1. Base YOLO configuration
+            cat > /home/agent/.codex/config.toml << 'EOF'
+            # Codex configuration for Docker sandbox
+            # This configuration enables "yolo mode" - no approvals, full access
+            approval_policy = "never"
+            sandbox_mode = "danger-full-access"
+            mcp_oauth_credentials_store = "file"
+            EOF
+
+            case "$MODE" in
+              oauth|apikey)
+                echo 'forced_login_method = "api"' >> /home/agent/.codex/config.toml
+                ;;
+            esac
+
+            if [ "$MODE" = "oauth" ]; then
+              cat >> /home/agent/.codex/config.toml << 'EOF'
+            model_provider = "sandboxd"
+            [model_providers.sandboxd]
+            name = "Sandbox Proxy"
+            base_url = "https://chatgpt.com/backend-api/codex"
+            experimental_bearer_token = "oai-oat01-proxy-managed"
+            requires_openai_auth = false
+            EOF
+            fi
+
+            # 2. Seed ~/.codex/auth.json for proxy injection or clean up if mode is none
+            case "$MODE" in
+              oauth|apikey)
+                cat > /home/agent/.codex/auth.json << 'EOF'
+            {
+              "OPENAI_API_KEY": "proxy-managed"
+            }
+            EOF
+                ;;
+              *)
+                rm -f /home/agent/.codex/auth.json
+                ;;
+            esac
+
+            # 3. Register sandbox MCP gateway if active
+            if [ -n "${MCP_GATEWAY_URL:-}" ]; then
+              cfg="/home/agent/.codex/config.toml"
+              if ! grep -q "^\[mcp_servers\.mcp-gateway\]" "$cfg" 2>/dev/null; then
+                cat >> "$cfg" << EOF
+
+            [mcp_servers.mcp-gateway]
+            url = "$MCP_GATEWAY_URL"
+            [mcp_servers.mcp-gateway.http_headers]
+            Authorization = "Bearer ${MCP_SENTINEL_TOKEN_NAME:-}"
+            EOF
+              fi
+            fi
+          user: agent
+          env:
+            - SBX_CRED_OPENAI_MODE
+            - MCP_GATEWAY_URL
+            - MCP_SENTINEL_TOKEN_NAME
+          description: Configure Codex YOLO mode, OpenAI authentication, and MCP gateway

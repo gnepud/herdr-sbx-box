@@ -13,8 +13,8 @@
 **`herdr-sbx-box`** is a production-ready, modular kit suite for [Docker Sandboxes (`sbx`)](https://docs.docker.com/ai/sandboxes/).
 
 It turns an isolated Docker Sandbox into a unified, multiplexed multi-agent terminal workspace orchestrated by [**Herdr**](https://herdr.dev). Instead of locking yourself into a single monolithic AI container, `herdr-sbx-box` decouples your tools:
-- **`herdr-sbx-kit`** acts as the base Sandbox Agent Kit (providing the Herdr terminal multiplexer, shell completions, and central credential proxy).
-- Individual AI harnesses (**Claude Code**, **OpenAI Codex**, **Grok**, **Pi**, **Antigravity**, **OpenCode**, and **OMP**) are packaged as independent **`kind: mixin`** kits that can be dynamically stacked in any combination.
+- **`herdr-sbx-kit`** acts as the base Sandbox Workload Kit (`kind: workload`, Sandbox Kit v3) providing the Herdr terminal multiplexer, `herdr-core` (`hc`), shell completions, and central credential proxy.
+- Individual AI harnesses (**Claude Code**, **OpenAI Codex**, **Grok**, **Pi**, **Antigravity**, **OpenCode**, and **OMP**) are packaged as independent **`kind: mixin`** v3 overlay kits that install at build time and can be dynamically stacked in any combination.
 
 All agents are pre-configured to run out of the box in **YOLO mode** (zero confirmation prompts, full capability) within the safety of the Docker sandbox boundary.
 
@@ -44,7 +44,7 @@ All agents are pre-configured to run out of the box in **YOLO mode** (zero confi
 ## Quick Start
 
 ### Prerequisites
-- Docker Desktop with **Docker Sandboxes (`sbx`)** v0.42+ installed and enabled (`sbx version`).
+- Docker Desktop with **Docker Sandboxes (`sbx`)** v0.57+ (Sandbox Kit v3 support) installed and enabled (`sbx version`).
 - **Trust Remote Kit Sources**: By default, `sbx` only permits kits from Docker Hub (`docker.io/`). To run kits directly from GitHub (Option A), authorize the repository namespace in your host settings:
   ```bash
   sbx settings set kit.allowedSources '["docker.io/","github.com/gnepud/"]'
@@ -155,6 +155,7 @@ Inside the sandbox or via `sbx exec`, verify agent versions and Herdr integratio
 ```bash
 # Check installed CLI versions
 herdr --version
+hc --version
 claude --version
 codex --version
 grok --version
